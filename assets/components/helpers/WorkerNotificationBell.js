@@ -53,7 +53,7 @@ export default function WorkerNotificationBell({ navigation }) {
       onPress={() => navigation.navigate('WorkerNotificationsScreen')}
       accessibilityRole="button"
       accessibilityLabel={`Notifications${unreadCount === null ? '' : `, ${unreadCount} unread`}${refreshFailed ? '. Could not refresh' : ''}`}
-      accessibilityHint="Opens interview, job, and termination notifications"
+      accessibilityHint="Opens interview, job, certificate, and contract notifications"
       testID="worker-notification-bell"
       activeOpacity={0.75}
     >

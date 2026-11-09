@@ -50,6 +50,14 @@ export function submitResignation(interviewId, reason, signal) {
     InterviewId: Number(interviewId), ResignationReason: reason.trim(),
   }) }, signal);
 }
+export async function getWorkerPendingClientReviews(signal) {
+  const data = await request('/GetWorkerPendingClientReviews', {}, signal);
+  if (!Array.isArray(data.items) || data.items.some(item => !validId(item?.resignationId))) {
+    throw new ResignationApiError('The pending client reviews response was invalid. Please retry.');
+  }
+  return data.items;
+}
+
 export async function getWorkerResignationReview(resignationId, signal) {
   if (!validId(resignationId)) throw new ResignationApiError('This resignation could not be opened.');
   const data = await request(`/GetWorkerResignationReview/${Number(resignationId)}`, {}, signal);

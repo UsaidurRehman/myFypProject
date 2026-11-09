@@ -27,7 +27,8 @@ const getCertificateTypeLabel = (certificate) => (
 );
 
 export default function WorkerCertificationDetail({ navigation, route }) {
-  const { workerId, workerName: routeWorkerName } = route.params || {};
+  const { workerId, workerName: routeWorkerName, viewerRole } = route.params || {};
+  const isWorkerView = viewerRole === 'Worker';
   const [certificates, setCertificates] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -76,7 +77,7 @@ export default function WorkerCertificationDetail({ navigation, route }) {
   }, [navigation, fetchCertificates]);
 
   const openCertificate = (certificate) => {
-    navigation.navigate('WorkerCertificateRecordDetail', { certificate });
+    navigation.navigate('WorkerCertificateRecordDetail', { certificate, viewerRole });
   };
 
   const renderCertificate = ({ item }) => (
@@ -127,11 +128,13 @@ export default function WorkerCertificationDetail({ navigation, route }) {
           <Icon name="shield-check-outline" size={25} color="#0876A8" />
         </View>
         <View style={styles.introCopy}>
-          <Text style={styles.introTitle}>Training certificates</Text>
+          <Text style={styles.introTitle}>{isWorkerView ? 'My certificates' : 'Training certificates'}</Text>
           <Text style={styles.introSubtitle}>
-            {displayName
-              ? `Certificates and training records for ${displayName}.`
-              : 'Certificates and training records provided for this worker.'}
+            {isWorkerView
+              ? 'Your company-issued and course-completion certificate records.'
+              : displayName
+                ? `Certificates and training records for ${displayName}.`
+                : 'Certificates and training records provided for this worker.'}
           </Text>
         </View>
       </View>
@@ -151,7 +154,7 @@ export default function WorkerCertificationDetail({ navigation, route }) {
         >
           <Icon name="arrow-left" size={23} color="#152238" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Verified Training</Text>
+        <Text style={styles.headerTitle}>{isWorkerView ? 'My Certificates' : 'Verified Training'}</Text>
         <View style={styles.headerSpacer} />
       </View>
 

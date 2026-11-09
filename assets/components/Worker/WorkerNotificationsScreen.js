@@ -16,6 +16,9 @@ const KINDS = {
   job: { label: 'Job', icon: 'briefcase-outline', color: '#047857', background: '#ECFDF5' },
   termination: { label: 'Termination', icon: 'file-cancel-outline', color: '#DC2626', background: '#FEF2F2' },
   resignation: { label: 'Resignation', icon: 'file-check-outline', color: '#7C3AED', background: '#F5F3FF' },
+  'company-certificate': { label: 'Company certificate', icon: 'certificate-outline', color: '#1565C0', background: '#EAF3FF' },
+  'course-certificate': { label: 'Course certificate', icon: 'certificate-outline', color: '#1565C0', background: '#EAF3FF' },
+  'police-certificate': { label: 'Police certificate', icon: 'shield-check-outline', color: '#0F766E', background: '#ECFDF5' },
 };
 
 function receivedDate(value) {
@@ -201,7 +204,7 @@ export default function WorkerNotificationsScreen({ navigation }) {
         </TouchableOpacity>
         <View style={styles.content}>
           <Text style={styles.heading}>Notifications</Text>
-          <Text style={styles.subtitle}>{unreadCount === null ? 'Interviews, jobs, terminations & resignations' : `${unreadCount} unread · Interviews, jobs, terminations & resignations`}</Text>
+          <Text style={styles.subtitle}>{unreadCount === null ? 'Interviews, jobs, certificates & contract updates' : `${unreadCount} unread · Interviews, jobs, certificates & contract updates`}</Text>
         </View>
       </View>
       <View style={styles.toolbar}>
@@ -228,7 +231,7 @@ export default function WorkerNotificationsScreen({ navigation }) {
             <View style={styles.empty}>
               <Icon name="bell-check-outline" size={48} color="#94A3B8" />
               <Text style={styles.emptyTitle}>You're all caught up</Text>
-              <Text style={styles.emptyText}>Interview requests, job updates and termination notices will appear here. Read notifications stay in your history.</Text>
+              <Text style={styles.emptyText}>Interview requests, job updates, certificate allocations and contract notices will appear here. Read notifications stay in your history.</Text>
             </View>
           ) : null}
           ListFooterComponent={hasMore ? (

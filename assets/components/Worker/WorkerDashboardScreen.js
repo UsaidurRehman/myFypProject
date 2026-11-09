@@ -13,6 +13,7 @@ import { SERVER_BASE, API_DASHBOARD } from '../../config';
 import ReviewCard from '../helpers/ReviewCard';
 import SkillRatingsGroup from '../helpers/SkillRatingsGroup';
 import WorkerNotificationBell from '../helpers/WorkerNotificationBell';
+import { getWorkerPendingClientReviews } from '../helpers/workerResignationsApi';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -44,6 +45,21 @@ const WorkerDashboardScreen = ({ navigation }) => {
     const [reviewsAverage, setReviewsAverage] = useState(null); // from GetWorkerReviews
     const [reviewsCount, setReviewsCount] = useState(null);     // from GetWorkerReviews
     const [reviewsError, setReviewsError] = useState(false);    // request failed (vs. genuinely empty)
+    const [pendingClientReviews, setPendingClientReviews] = useState([]);
+
+    const fetchPendingClientReviews = async () => {
+        try {
+            const items = await getWorkerPendingClientReviews();
+            setPendingClientReviews(items);
+        } catch (error) {
+            setPendingClientReviews([]);
+            console.warn('Could not load pending resignation reviews:', error.message);
+            if (error.status === 401) {
+                NotificationHelper.showError("Session expired. Please login again.");
+                navigation.replace('Login');
+            }
+        }
+    };
 
     useFocusEffect(
         useCallback(() => {
@@ -53,6 +69,7 @@ const WorkerDashboardScreen = ({ navigation }) => {
 
     const fetchWorkerDetails = async () => {
         setIsLoading(true);
+        setPendingClientReviews([]);
         try {
             const workerId = await AsyncStorage.getItem('workerId');
             const token = await AsyncStorage.getItem('userToken');
@@ -79,6 +96,7 @@ const WorkerDashboardScreen = ({ navigation }) => {
                 if (data.radius) setSelectedRadius(`${data.radius} km`);
                 fetchTimeSlots(workerId);
                 fetchWorkerReviews(workerId);
+                fetchPendingClientReviews();
             } else if (response.status === 401) {
                 NotificationHelper.showError("Session expired. Please login again.");
                 navigation.replace('Login');
@@ -300,6 +318,23 @@ const WorkerDashboardScreen = ({ navigation }) => {
             latitude: worker?.latitude,
             longitude: worker?.longitude,
             requireLocationSave: false,
+        });
+    };
+
+    const handleViewPoliceCharacterCertificate = () => {
+        const workerId = Number(worker?.id || worker?.workerId || worker?.WorkerId);
+        if (!Number.isSafeInteger(workerId) || workerId <= 0) {
+            NotificationHelper.showError('Worker profile unavailable. Please reload the dashboard.');
+            return;
+        }
+        navigation.navigate('CharacterCertificateScreen', { workerId, viewerRole: 'Worker' });
+    };
+
+    const handleReviewPendingClient = () => {
+        const nextReview = pendingClientReviews[0];
+        if (!nextReview) return;
+        navigation.navigate('WorkerResignationReviewScreen', {
+            resignationId: nextReview.resignationId,
         });
     };
 
@@ -566,6 +601,48 @@ const WorkerDashboardScreen = ({ navigation }) => {
                             <Text style={styles.notifSub}>Job Confirmations and Rejections</Text>
                         </View>
                     </TouchableOpacity>
+
+                    <TouchableOpacity
+                        testID="worker-police-character-certificate"
+                        accessibilityRole="button"
+                        accessibilityLabel="View your police character certificate"
+                        style={styles.notifCard}
+                        onPress={handleViewPoliceCharacterCertificate}
+                    >
+                        <View style={[styles.iconCircleBg, { backgroundColor: '#ECFDF5' }]}>
+                            <Icon name="shield-check-outline" size={20} color="#0F766E" />
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 12 }}>
+                            <Text style={styles.notifTitle}>Police Character Certificate</Text>
+                            <Text style={styles.notifSub}>View your current certificate and its validity</Text>
+                        </View>
+                        <Icon name="chevron-right" size={18} color="#94A3B8" />
+                    </TouchableOpacity>
+
+                    {pendingClientReviews.length > 0 ? (
+                        <TouchableOpacity
+                            testID="worker-review-client"
+                            accessibilityRole="button"
+                            accessibilityLabel={`Rate your client. ${pendingClientReviews.length} accepted resignation${pendingClientReviews.length === 1 ? '' : 's'} awaiting review.`}
+                            style={styles.notifCard}
+                            onPress={handleReviewPendingClient}
+                        >
+                            <View style={[styles.iconCircleBg, { backgroundColor: '#F5F3FF' }]}>
+                                <Icon name="star-outline" size={20} color="#7C3AED" />
+                            </View>
+                            <View style={{ flex: 1, marginLeft: 12 }}>
+                                <Text style={styles.notifTitle}>
+                                    Rate your client{pendingClientReviews.length > 1 ? ` (${pendingClientReviews.length} pending)` : ''}
+                                </Text>
+                                <Text style={styles.notifSub}>
+                                    {pendingClientReviews.length === 1
+                                        ? `${pendingClientReviews[0].clientName || 'Your client'} accepted your resignation. Leave a review.`
+                                        : 'Review clients from your accepted resignations, one at a time.'}
+                                </Text>
+                            </View>
+                            <Icon name="chevron-right" size={18} color="#94A3B8" />
+                        </TouchableOpacity>
+                    ) : null}
 
                     {/* Employment Actions & Termination Buttons */}
                     <View style={styles.actionCard}>

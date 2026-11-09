@@ -75,6 +75,7 @@ const DetailRow = ({ label, value, mono = false }) => {
 
 export default function WorkerCertificateRecordDetail({ navigation, route }) {
   const certificate = route.params?.certificate || {};
+  const isWorkerView = route.params?.viewerRole === 'Worker';
   const isCourseCertificate = certificate.certificateType === 'CourseCompletion';
   const workerPhoto = getImageUri(certificate.workerPicture);
   const courseStart = formatDate(certificate.courseStartDate);
@@ -121,11 +122,7 @@ export default function WorkerCertificateRecordDetail({ navigation, route }) {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.readOnlyNotice}>
-          <Icon name="eye-outline" size={17} color="#557187" />
-          <Text style={styles.readOnlyText}>Client view · read-only</Text>
-        </View>
-
+        
         <View style={styles.certificateCard}>
           <View style={styles.certificateBorder}>
             <View style={styles.seal}>
@@ -224,18 +221,6 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#152238', fontSize: 18, fontWeight: '800' },
   headerSpacer: { width: 38 },
   scrollContent: { padding: 18, paddingBottom: 34 },
-  readOnlyNotice: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#EAF0F5',
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    marginBottom: 14,
-  },
-  readOnlyText: { color: '#557187', fontSize: 11, fontWeight: '700' },
   certificateCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 22,

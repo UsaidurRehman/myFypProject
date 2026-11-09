@@ -79,5 +79,8 @@ export function getWorkerNotificationDestination(item) {
   if (item.type === 'job') return { screen: 'JobConfirmationScreen', params: { hiringId: id } };
   if (item.type === 'termination') return { screen: 'WorkerTerminationScreen', params: { terminationId: id } };
   if (item.type === 'resignation') return { screen: 'WorkerResignationReviewScreen', params: { resignationId: id } };
+  if (item.type === 'company-certificate') return { screen: 'WorkerCertificationDetail', params: { workerId: id, viewerRole: 'Worker' } };
+  if (item.type === 'course-certificate') return { screen: 'CourseCertificateScreen', params: { certificateId: id } };
+  if (item.type === 'police-certificate') return { screen: 'CharacterCertificateScreen', params: { workerId: id, viewerRole: 'Worker' } };
   return null;
 }
