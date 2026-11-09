@@ -118,7 +118,7 @@ const JobConfirmationScreen = ({ navigation, route }) => {
     const renderJobCard = (item) => {
         const {
             id, clientId, clientName, clientImage, clientRating,
-            date, role, address, message, type, status, jobType, isResidenceProvided, isExclusive, slotStartTime, slotEndTime
+            date, role, address, message, type, status, jobType, isResidenceProvided, isExclusive, slotStartTime, slotEndTime, selectedSkills
         } = item;
         const hiringId = id;
 
@@ -183,6 +183,7 @@ const JobConfirmationScreen = ({ navigation, route }) => {
         const detailRows = [
             { icon: 'calendar-range', label: 'Interview Date', value: date || 'Not set' },
             { icon: 'briefcase-outline', label: 'Job Role', value: role || 'Not set' },
+            { icon: 'briefcase-check-outline', label: 'Selected Skills', value: Array.isArray(selectedSkills) && selectedSkills.length > 0 ? selectedSkills.join(', ') : 'Not specified' },
             { icon: 'tag-outline', label: 'Job Type', value: jobType || 'Full-Time' },
             { icon: 'map-marker-outline', label: 'Address', value: address || 'Not set' },
         ];
@@ -270,7 +271,7 @@ const JobConfirmationScreen = ({ navigation, route }) => {
                                 <Icon name={row.icon} size={15} color={statusTextColor} />
                             </View>
                             <Text style={styles.detailLabel}>{row.label}</Text>
-                            <Text style={styles.detailValue} numberOfLines={2}>{row.value}</Text>
+                            <Text style={styles.detailValue} numberOfLines={row.label === 'Selected Skills' ? undefined : 2}>{row.value}</Text>
                         </View>
                     ))}
                 </View>

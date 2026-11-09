@@ -7,7 +7,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NotificationHelper from '../Notification/NotificationHelper';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { SERVER_BASE, API_DASHBOARD } from '../../config';
+import { SERVER_BASE } from '../../config';
 import { jobTypeLabel } from '../helpers/JobTypeBadge';
 
 const toDateKey = (value) => {
@@ -40,6 +40,7 @@ const InterviewSelectionScreen = ({ navigation, route }) => {
     const [radius, setRadius] = useState(null);
     const [distanceKm, setDistanceKm] = useState(null);
     const [selectedSlotId, setSelectedSlotId] = useState(null);
+    const [selectedSkills, setSelectedSkills] = useState([]);
     const [isReady, setIsReady] = useState(false);
 
     const submittingRef = useRef(false);
@@ -120,6 +121,26 @@ const InterviewSelectionScreen = ({ navigation, route }) => {
         setSelectedSlotId(null);
     }, [dateKey]);
 
+    useEffect(() => {
+        // A reused navigation route must not carry one worker's skills to another worker.
+        setSelectedSkills([]);
+    }, [workerId]);
+
+    useEffect(() => {
+        if (!Array.isArray(route.params?.selectedSkills)) return;
+
+        const normalizedSkills = route.params.selectedSkills
+            .map(skill => ({
+                categoryId: Number(skill.categoryId ?? skill.CategoryId),
+                categoryName: skill.categoryName ?? skill.CategoryName ?? '',
+                skillsId: Number(skill.skillsId ?? skill.SkillsId),
+                skillName: skill.skillName ?? skill.SkillName ?? 'Skill'
+            }))
+            .filter(skill => skill.skillsId > 0);
+        setSelectedSkills(Array.from(new Map(normalizedSkills.map(skill => [skill.skillsId, skill])).values()));
+        navigation.setParams({ selectedSkills: undefined });
+    }, [route.params?.selectedSkills, navigation]);
+
     const onChange = (event, selectedDate) => {
         const currentDate = selectedDate || date;
         setShow(Platform.OS === 'ios');
@@ -139,10 +160,22 @@ const InterviewSelectionScreen = ({ navigation, route }) => {
         showMode('time');
     };
 
+    const goToSkills = () => {
+        navigation.navigate('SelectInterviewSkills', {
+            workerId,
+            workerName,
+            initialSelectedSkillIds: selectedSkills.map(skill => skill.skillsId)
+        });
+    };
+
+    const selectedSkillIds = selectedSkills.map(skill => Number(skill.skillsId)).filter(id => id > 0);
+    const selectedSkillSummary = selectedSkills
+        .map(skill => skill.categoryName ? `${skill.skillName} (${skill.categoryName})` : skill.skillName)
+        .join(', ');
     const selectedSlot = slots.find((slot) => slot.id === selectedSlotId) || null;
     const bookingBlockedBySlots = jobTypeResolved && isPartTime && !slotsLoading && (!hasSlots || slots.length === 0);
     const needsSlot = isPartTime && !bookingBlockedBySlots;
-    const canConfirm = jobTypeResolved && isReady && !isLoading && !slotsLoading && !bookingBlockedBySlots && (!needsSlot || !!selectedSlot);
+    const canConfirm = jobTypeResolved && isReady && !isLoading && !slotsLoading && !bookingBlockedBySlots && selectedSkillIds.length > 0 && (!needsSlot || !!selectedSlot);
 
     const handleConfirmInterview = async (forceNonExclusive = false) => {
         // Ignore early/fall-through taps and wait until the server's job-type
@@ -155,6 +188,11 @@ const InterviewSelectionScreen = ({ navigation, route }) => {
 
         if (bookingBlockedBySlots) {
             NotificationHelper.showError('This worker has not published any time slots yet.');
+            return;
+        }
+
+        if (selectedSkillIds.length === 0) {
+            NotificationHelper.showError('Please select at least one skill this worker offers.');
             return;
         }
 
@@ -185,6 +223,7 @@ const InterviewSelectionScreen = ({ navigation, route }) => {
                     Address: clientAddress,
                     Status: 'Pending',
                     SlotId: isPartTime && selectedSlot ? selectedSlot.id : null,
+                    SelectedSkillIds: selectedSkillIds,
                     IsResidenceProvided: !isPartTime ? isResidenceProvided : false,
                     IsExclusive: !isPartTime && isExclusive && !isForcedNonExclusive
                 })
@@ -384,6 +423,36 @@ const InterviewSelectionScreen = ({ navigation, route }) => {
                     </View>
                 </View>
 
+                <View style={styles.pickerSection}>
+                    <Text style={styles.sectionHeading}>Skills for this request</Text>
+                    <Text style={styles.sectionHint}>
+                        Choose one or more of the skills this worker has offered. At least one is required.
+                    </Text>
+                    <TouchableOpacity style={styles.selectorCard} onPress={goToSkills} activeOpacity={0.8}>
+                        <View style={styles.iconCircleBlue}>
+                            <Icon name="briefcase-check-outline" size={24} color="#1E64D3" />
+                        </View>
+                        <View style={styles.selectorTextCol}>
+                            <Text style={styles.selectorLabel}>Worker-offered sub-skills</Text>
+                            <Text style={styles.selectorValue}>
+                                {selectedSkills.length > 0
+                                    ? `${selectedSkills.length} skill${selectedSkills.length === 1 ? '' : 's'} selected`
+                                    : 'Select skills'}
+                            </Text>
+                        </View>
+                        <Icon name="chevron-right" size={24} color="#888" />
+                    </TouchableOpacity>
+                    {selectedSkills.length > 0 ? (
+                        <Text style={{ color: '#475569', fontSize: 13, lineHeight: 19, marginTop: 8, marginHorizontal: 5 }}>
+                            {selectedSkillSummary}
+                        </Text>
+                    ) : (
+                        <Text style={{ color: '#B45309', fontSize: 12, marginTop: 8, marginHorizontal: 5 }}>
+                            Select at least one skill before sending the request.
+                        </Text>
+                    )}
+                </View>
+
                 {jobTypeResolved && !isPartTime && (
                     <View style={styles.pickerSection}>
                         <Text style={styles.sectionHeading}>Residence Provision</Text>
@@ -449,9 +518,11 @@ const InterviewSelectionScreen = ({ navigation, route }) => {
                                 ? 'Checking Booking Type…'
                                 : bookingBlockedBySlots
                                     ? 'No Slots Available'
-                                    : needsSlot && !selectedSlot
-                                        ? 'Pick A Time Slot'
-                                        : 'Confirm Booking'}
+                                    : selectedSkillIds.length === 0
+                                        ? 'Select Skills'
+                                        : needsSlot && !selectedSlot
+                                            ? 'Pick A Time Slot'
+                                            : 'Confirm Booking'}
                         </Text>
                     )}
                 </TouchableOpacity>

@@ -11,6 +11,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import NotificationHelper from '../Notification/NotificationHelper';
 import { SERVER_BASE, API_DASHBOARD } from '../../config';
 import ReviewCard from '../helpers/ReviewCard';
+import SkillRatingsGroup from '../helpers/SkillRatingsGroup';
 import WorkerNotificationBell from '../helpers/WorkerNotificationBell';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -622,30 +623,17 @@ const WorkerDashboardScreen = ({ navigation }) => {
 
                         <View style={styles.divider} />
 
-                        <Text style={{ color: '#172033', fontSize: 14, fontWeight: '800', marginBottom: 4 }}>
-                            Primary Service
-                        </Text>
-                        <Text style={{ color: '#64748B', fontSize: 12, marginBottom: 12 }}>
-                            Your main professional category
-                        </Text>
-                        <View style={{ alignSelf: 'flex-start', backgroundColor: '#1565C0', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, marginBottom: 14 }}>
-                            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
-                                {worker.role || 'General Worker'}
-                            </Text>
-                        </View>
-
-                        <Text style={{ color: '#172033', fontSize: 14, fontWeight: '800', marginBottom: 9 }}>
-                            Primary Skills
-                        </Text>
-                        {worker.primarySkills && worker.primarySkills.length > 0 ? (
-                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
-                                {worker.primarySkills.map((skill, index) => (
-                                    <View key={`${skill}-${index}`} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#EAF3FF', borderWidth: 1, borderColor: '#BFDBFE', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 7 }}>
-                                        <Icon name="check-decagram" size={14} color="#1565C0" />
-                                        <Text style={{ color: '#0D47A1', fontWeight: '700', fontSize: 12, marginLeft: 5 }}>{skill}</Text>
-                                    </View>
-                                ))}
-                            </View>
+                        {((worker.primarySkillRatings && worker.primarySkillRatings.length > 0) ||
+                            (worker.primarySkills && worker.primarySkills.length > 0)) ? (
+                            <SkillRatingsGroup
+                                categoryLabel="Primary service"
+                                categoryName={worker.primaryCategoryName || worker.role || 'General Worker'}
+                                averageRating={worker.primaryCategoryAverageRating}
+                                ratingCount={worker.primaryCategoryRatingCount}
+                                skills={worker.primarySkillRatings && worker.primarySkillRatings.length > 0
+                                    ? worker.primarySkillRatings
+                                    : (worker.primarySkills || [])}
+                            />
                         ) : (
                             <Text style={[styles.emptyText, { textAlign: 'left', marginBottom: 18 }]}>No primary skills added.</Text>
                         )}
@@ -660,21 +648,16 @@ const WorkerDashboardScreen = ({ navigation }) => {
 
                         {worker.partTimeSkills && worker.partTimeSkills.length > 0 ? (
                             worker.partTimeSkills.map((group, groupIndex) => (
-                                <View key={`${group.categoryName}-${groupIndex}`} style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 13, padding: 12, marginBottom: 10 }}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 9 }}>
-                                        <Icon name="briefcase-outline" size={17} color="#1565C0" />
-                                        <Text style={{ color: '#172033', fontWeight: '800', marginLeft: 7 }}>
-                                            {group.categoryName || 'Additional Service'}
-                                        </Text>
-                                    </View>
-                                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-                                        {(group.skills || []).map((skill, index) => (
-                                            <View key={`${skill}-${index}`} style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D9E5F3', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 }}>
-                                                <Text style={{ color: '#475569', fontSize: 12, fontWeight: '600' }}>{skill}</Text>
-                                            </View>
-                                        ))}
-                                    </View>
-                                </View>
+                                <SkillRatingsGroup
+                                    key={group.categoryId || group.categoryName || groupIndex}
+                                    categoryLabel="Part-time category"
+                                    categoryName={group.categoryName}
+                                    averageRating={group.averageRating}
+                                    ratingCount={group.ratingCount}
+                                    skills={group.skillRatings && group.skillRatings.length > 0
+                                        ? group.skillRatings
+                                        : (group.skills || [])}
+                                />
                             ))
                         ) : (
                             <View style={{ alignItems: 'center', paddingVertical: 24 }}>
@@ -780,6 +763,7 @@ const WorkerDashboardScreen = ({ navigation }) => {
                                     endReasonType={item.endReasonType}
                                     endReason={item.endReason}
                                     criteria={item.criteria}
+                                    skillRatings={item.skillRatings}
                                     text={item.comment || item.reviewText || ''}
                                     onNamePress={() => {
                                         if (item.clientId) {

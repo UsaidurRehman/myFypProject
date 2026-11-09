@@ -161,6 +161,29 @@ const RatingAndReviewsScreen = ({ navigation, route }) => {
                                     reason={item.endReason}
                                 />
                                 <Text style={styles.commentText}>"{item.comment}"</Text>
+                                {Array.isArray(item.skillRatings) && item.skillRatings.length > 0 ? (
+                                    <View style={styles.skillRatingsBox}>
+                                        <Text style={styles.skillRatingsTitle}>Per Skills ratings</Text>
+                                        {item.skillRatings.map((skill, skillIndex) => (
+                                            <View key={`${skill.skillsId || skill.name}-${skillIndex}`} style={styles.skillRatingRow}>
+                                                <Text style={styles.skillRatingName}>{skill.name || 'Skill'}</Text>
+                                                <View style={styles.skillRatingRight}>
+                                                    <View style={styles.skillStars}>
+                                                        {[1, 2, 3, 4, 5].map((star) => (
+                                                            <Icon
+                                                                key={star}
+                                                                name={star <= Number(skill.score || 0) ? 'star' : 'star-outline'}
+                                                                size={13}
+                                                                color={star <= Number(skill.score || 0) ? '#F59E0B' : '#CBD5E1'}
+                                                            />
+                                                        ))}
+                                                    </View>
+                                                    <Text style={styles.skillScoreText}>{Number(skill.score || 0)}/5</Text>
+                                                </View>
+                                            </View>
+                                        ))}
+                                    </View>
+                                ) : null}
                             </View>
                         ))
                     ) : (
@@ -301,6 +324,25 @@ const styles = StyleSheet.create({
         fontStyle: 'italic',
         lineHeight: 18,
     },
+    skillRatingsBox: {
+        marginTop: 12,
+        paddingTop: 10,
+        borderTopWidth: 1,
+        borderTopColor: '#E5E7EB',
+    },
+    skillRatingsTitle: { fontSize: 12, fontWeight: '700', color: '#1F2937', marginBottom: 4 },
+    skillRatingRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: 5,
+        borderBottomWidth: 1,
+        borderBottomColor: '#F1F5F9',
+    },
+    skillRatingName: { flex: 1, fontSize: 12, color: '#475569', marginRight: 8 },
+    skillRatingRight: { flexDirection: 'row', alignItems: 'center' },
+    skillStars: { flexDirection: 'row' },
+    skillScoreText: { fontSize: 11, fontWeight: '700', color: '#0F172A', marginLeft: 5 },
     loaderContainer: {
         flex: 1,
         justifyContent: 'center',

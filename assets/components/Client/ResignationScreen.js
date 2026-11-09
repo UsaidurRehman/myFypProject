@@ -16,10 +16,12 @@ const ResignationScreen = ({ route, navigation }) => {
     const { resignationId } = route.params || {};
     const [isLoading, setIsLoading] = useState(true);
     const [data, setData] = useState(null);
-    // Per-criterion scores: { [criteriaId]: score(1-5) }. The overall rating is
-    // derived on the server, so there is no single star input any more.
+    // Common-criterion scores determine the existing overall rating.
     const [scores, setScores] = useState({});
     const [requiredTotal, setRequiredTotal] = useState(0);
+    // Skill scores are stored separately and never affect the overall rating.
+    const [skillScores, setSkillScores] = useState({});
+    const [requiredSkillTotal, setRequiredSkillTotal] = useState(0);
     const [remarks, setRemarks] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -39,8 +41,11 @@ const ResignationScreen = ({ route, navigation }) => {
 
     const handleScoreChange = (criteriaId, score) =>
         setScores((prev) => ({ ...prev, [criteriaId]: score }));
+    const handleSkillScoreChange = (skillsId, score) =>
+        setSkillScores((prev) => ({ ...prev, [skillsId]: score }));
 
     const ratedCount = Object.values(scores).filter((v) => v > 0).length;
+    const ratedSkillCount = Object.values(skillScores).filter((v) => v > 0).length;
 
     useEffect(() => {
         if (!resignationId) {
@@ -48,7 +53,7 @@ const ResignationScreen = ({ route, navigation }) => {
             navigation.goBack();
             return;
         }
-        setData(null); setScores({}); setRemarks(''); setRequiredTotal(0);
+        setData(null); setScores({}); setSkillScores({}); setRemarks(''); setRequiredTotal(0); setRequiredSkillTotal(0);
         setIsLoading(true); submittingRef.current = false; setIsSubmitting(false);
         fetchResignationDetail();
         return () => { detailVersion.current++; };
@@ -90,7 +95,11 @@ const ResignationScreen = ({ route, navigation }) => {
             return;
         }
         if (!hasClientReview && ratedCount < requiredTotal) {
-            NotificationHelper.showError(`Please rate every criterion (${ratedCount}/${requiredTotal} rated).`);
+            NotificationHelper.showError(`Please rate every common criterion (${ratedCount}/${requiredTotal} rated).`);
+            return;
+        }
+        if (!hasClientReview && ratedSkillCount < requiredSkillTotal) {
+            NotificationHelper.showError(`Please rate every selected skill (${ratedSkillCount}/${requiredSkillTotal} rated).`);
             return;
         }
 
@@ -111,6 +120,10 @@ const ResignationScreen = ({ route, navigation }) => {
                     Comment: remarks,
                     CriteriaScores: Object.entries(scores).map(([criteriaId, score]) => ({
                         CriteriaId: Number(criteriaId),
+                        Score: score
+                    })),
+                    SkillScores: Object.entries(skillScores).map(([skillsId, score]) => ({
+                        SkillsId: Number(skillsId),
                         Score: score
                     }))
                 })
@@ -329,6 +342,7 @@ const ResignationScreen = ({ route, navigation }) => {
                             ) : null}
 
                             <CriteriaBreakdown criteria={data.clientReview?.criteria} />
+                            <CriteriaBreakdown criteria={data.clientReview?.skillRatings} title="Selected skill ratings" />
 
                             <View style={styles.lockNote}>
                                 <Icon name="lock-outline" size={13} color="#15803D" />
@@ -342,7 +356,7 @@ const ResignationScreen = ({ route, navigation }) => {
                     ) : canSubmit ? (
                         <View>
                             <Text style={styles.reviewHint}>
-                                Rate each criterion for {data.workerName}, then write your remarks.
+                                Rate the common criteria and each selected skill for {data.workerName}, then write your remarks.
                             </Text>
 
                             <CriteriaReviewSection
@@ -350,6 +364,9 @@ const ResignationScreen = ({ route, navigation }) => {
                                 scores={scores}
                                 onScoreChange={handleScoreChange}
                                 onLoaded={setRequiredTotal}
+                                skillScores={skillScores}
+                                onSkillScoreChange={handleSkillScoreChange}
+                                onSkillsLoaded={setRequiredSkillTotal}
                             />
 
                             <TextInput

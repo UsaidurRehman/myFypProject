@@ -126,7 +126,8 @@ const ActiveRequestScreen = ({ navigation }) => {
         const matchesSearch =
             !searchValue ||
             item.workerName?.toLowerCase().includes(searchValue) ||
-            item.workerSkill?.toLowerCase().includes(searchValue);
+            item.workerSkill?.toLowerCase().includes(searchValue) ||
+            (Array.isArray(item.selectedSkills) && item.selectedSkills.some(skill => skill.toLowerCase().includes(searchValue)));
 
         if (!matchesSearch) return false;
 
@@ -216,6 +217,8 @@ const ActiveRequestScreen = ({ navigation }) => {
                         const isRejected = norm.includes('reject');
                         const isApproved = hiringDecision === 'Accepted';
                         const isFinalCard = isApproved || isResigned || isTerminated;
+                        const isExclusiveFullTime = (item.isExclusive === true || item.IsExclusive === true)
+                            && String(item.jobType || 'Full-Time').toLowerCase() === 'full-time';
 
                         let badgeLabel = 'Pending';
                         let badgeBg = '#EAB308';
@@ -293,6 +296,9 @@ const ActiveRequestScreen = ({ navigation }) => {
                                         <JobTypeBadge jobType={item.jobType} small style={styles.jobTypeBadge} />
 <SlotTimeLabel startTime={item.slotStartTime} endTime={item.slotEndTime} small style={styles.slotTimeLabel} />
                                         <Text style={styles.skillText}>{item.workerSkill || 'General'}</Text>
+                                        <Text style={styles.skillText}>
+                                            Selected skills: {Array.isArray(item.selectedSkills) && item.selectedSkills.length > 0 ? item.selectedSkills.join(', ') : 'Not specified'}
+                                        </Text>
                                         <Text style={[styles.subtextLabel, { color: subtextColor }]}>{subtext}</Text>
                                     </View>
                                     <View style={styles.actionCol}>
@@ -335,6 +341,18 @@ const ActiveRequestScreen = ({ navigation }) => {
                                         )}
                                     </View>
                                 </View>
+
+                                {isExclusiveFullTime && (
+                                    <View style={styles.exclusiveNotice}>
+                                        <Icon name="lock-outline" size={17} color="#9A3412" />
+                                        <View style={styles.exclusiveNoticeCopy}>
+                                            <Text style={styles.exclusiveNoticeTitle}>Exclusive full-time request</Text>
+                                            <Text style={styles.exclusiveNoticeText}>
+                                                The exclusive commitment starts only after you finalize hiring; this interview request alone does not lock the worker.
+                                            </Text>
+                                        </View>
+                                    </View>
+                                )}
                             </View>
                         );
                     })
@@ -466,6 +484,19 @@ const styles = StyleSheet.create({
         marginTop: 12,
     },
     jobTypeBadge: { marginTop: 6 },
+    exclusiveNotice: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        backgroundColor: '#FFF7ED',
+        borderColor: '#FDBA74',
+        borderWidth: 1,
+        borderRadius: 10,
+        padding: 10,
+        marginTop: 12,
+    },
+    exclusiveNoticeCopy: { flex: 1, marginLeft: 8 },
+    exclusiveNoticeTitle: { color: '#9A3412', fontWeight: '800', fontSize: 12.5 },
+    exclusiveNoticeText: { color: '#7C2D12', fontSize: 11.5, marginTop: 3, lineHeight: 16 },
   card: {
         backgroundColor: '#FFFFFF',
         borderRadius: 18,

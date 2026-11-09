@@ -76,7 +76,8 @@ const WorkerDecisionScreen = ({ navigation }) => {
 
     const filteredDecisions = decisions.filter(item =>
         item.workerName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.workerSkill?.toLowerCase().includes(searchQuery.toLowerCase())
+        item.workerCategory?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (Array.isArray(item.selectedSkills) && item.selectedSkills.some(skill => skill.toLowerCase().includes(searchQuery.toLowerCase())))
     );
 
     return (
@@ -104,7 +105,7 @@ const WorkerDecisionScreen = ({ navigation }) => {
                 <Icon name="magnify" size={22} color="#9CA3AF" style={{ marginRight: 8 }} />
                 <TextInput
                     style={styles.searchInput}
-                    placeholder="Search by Worker name"
+                    placeholder="Search by worker name or role"
                     placeholderTextColor="#9CA3AF"
                     value={searchQuery}
                     onChangeText={setSearchQuery}
@@ -187,7 +188,10 @@ const WorkerDecisionScreen = ({ navigation }) => {
                                         </Text>
                                     )}
                                     <Text style={styles.infoText}>
-                                        <Text style={styles.bold}>Job Role</Text>: {item.workerSkill}
+                                        <Text style={styles.bold}>Job Role</Text>: {item.workerCategory || 'General Assistant'}
+                                    </Text>
+                                    <Text style={styles.infoText}>
+                                        <Text style={styles.bold}>Requested Skills</Text>: {Array.isArray(item.selectedSkills) && item.selectedSkills.length > 0 ? item.selectedSkills.join(', ') : 'Not specified'}
                                     </Text>
                                     <Text style={styles.infoText}>
                                         <Text style={styles.bold}>Address</Text>: {item.address}

@@ -12,6 +12,7 @@ import WorkerDetailScreen from './assets/components/Client/WorkerDetailScreen.js
 import WorkerDashboardScreen from './assets/components/Worker/WorkerDashboardScreen.js';
 import WorkerNotificationsScreen from './assets/components/Worker/WorkerNotificationsScreen.js';
 import InterviewSelectionScreen from './assets/components/Client/InterviewSelectionScreen.js';
+import SelectInterviewSkills from './assets/components/Client/SelectInterviewSkills.js';
 import ActiveRequestsScreen from './assets/components/Worker/ActiveRequestsScreen.js';
 import ActiveRequestScreen from './assets/components/Client/ActiveRequestScreen.js';
 import AcceptedRequestScreen from './assets/components/Worker/AcceptedRequestScreen.js';
@@ -30,6 +31,7 @@ import MyHabitsScreen from './assets/components/Worker/MyHabitsScreen.js';
 import WorkerDirectoryScreen from './assets/components/Company/WorkerDirectoryScreen'
 import WorkerDetailsVerificationScreen from './assets/components/Company/WorkerDetailsVerificationScreen.js'
 import WorkerCertificationDetail from './assets/components/Client/WorkerCertificationDetail.js'
+import WorkerCertificateRecordDetail from './assets/components/Client/WorkerCertificateRecordDetail.js'
 import PoliceVerificationPortal from './assets/components/Police/PoliceVerificationPortal.js'
 import IssueCharacterCertificateScreen from './assets/components/Police/IssueCharacterCertificateScreen.js'
 import CharacterCertificateScreen from './assets/components/Police/CharacterCertificateScreen.js'
@@ -62,6 +64,7 @@ export default function App() {
           <Stack.Screen name="WorkerDashboardScreen" component={WorkerDashboardScreen} />
           <Stack.Screen name="WorkerNotificationsScreen" component={WorkerNotificationsScreen} />
           <Stack.Screen name="InterviewSelectionScreen" component={InterviewSelectionScreen} />
+          <Stack.Screen name="SelectInterviewSkills" component={SelectInterviewSkills} />
           <Stack.Screen name="ActiveRequestsScreen" component={ActiveRequestsScreen} />
           <Stack.Screen name="ActiveRequestScreen" component={ActiveRequestScreen} />
           <Stack.Screen name="AcceptedRequestScreen" component={AcceptedRequestScreen} />
@@ -80,6 +83,7 @@ export default function App() {
           <Stack.Screen name="WorkerDirectoryScreen" component={WorkerDirectoryScreen} />
           <Stack.Screen name="WorkerDetailsVerificationScreen" component={WorkerDetailsVerificationScreen} />
           <Stack.Screen name="WorkerCertificationDetail" component={WorkerCertificationDetail} />
+          <Stack.Screen name="WorkerCertificateRecordDetail" component={WorkerCertificateRecordDetail} />
           <Stack.Screen name="PoliceVerificationPortal" component={PoliceVerificationPortal} />
           <Stack.Screen name="IssueCharacterCertificateScreen" component={IssueCharacterCertificateScreen} />
           <Stack.Screen name="CharacterCertificateScreen" component={CharacterCertificateScreen} />

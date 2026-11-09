@@ -44,7 +44,8 @@ function Stars({ value, size }) {
  *  - endReasonType canonical ending type returned by the API (supports pending resignations)
  *  - endReason     reason from the matching Termination/Resignation, not the review comment
  *  - text          the free-text remarks/comment
- *  - criteria      [{ name, score }] — per-criterion breakdown (hidden when empty)
+ *  - criteria      [{ name, score }] — generic-criteria breakdown (hidden when empty)
+ *  - skillRatings  [{ skillsId, name, score }] — selected-skill scores (separate from overall)
  *  - accentColor   accent for the name/border (default brand blue)
  */
 export default function ReviewCard({
@@ -59,6 +60,7 @@ export default function ReviewCard({
   endReason = '',
   text = '',
   criteria = [],
+  skillRatings = [],
   accentColor = '#3B82F6',
 }) {
   const badge = resolveEndBadge(endType);
@@ -112,6 +114,7 @@ export default function ReviewCard({
       {!!text && <Text style={styles.text}>{text}</Text>}
 
       <CriteriaBreakdown criteria={criteria} accentColor={accentColor} />
+      <CriteriaBreakdown criteria={skillRatings} title="Selected skill ratings" accentColor={accentColor} />
     </View>
   );
 }

@@ -1127,7 +1127,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EDF3FF',
   },
   headerCenter: { flex: 1, alignItems: 'center', paddingHorizontal: 6 },
-  headerTitle: { fontSize: 17, fontWeight: '800', color: INK, letterSpacing: 0.2 },
+  headerTitle: { fontSize: 17, fontWeight: '800', color: INK, letterSpacing: 0.2 ,marginTop:24},
   headerSubtitle: { fontSize: 11.5, color: SUBTLE, marginTop: 1 },
   logoCircle: {
     width: 40,

@@ -15,10 +15,12 @@ const TerminateContractScreen = ({ navigation, route }) => {
 
     const [reason, setReason] = useState('');
     const [remarks, setRemarks] = useState('');
-    // Per-criterion scores: { [criteriaId]: score(1-5) } — the overall rating is
-    // computed on the server from these, so there is no single star input any more.
+    // Common-criterion scores continue to determine Reviews.Rating.
     const [scores, setScores] = useState({});
     const [requiredTotal, setRequiredTotal] = useState(0);
+    // Selected-skill ratings are persisted separately from the overall score.
+    const [skillScores, setSkillScores] = useState({});
+    const [requiredSkillTotal, setRequiredSkillTotal] = useState(0);
     const [isConfirmed, setIsConfirmed] = useState(false);
     const [worker, setWorker] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -26,12 +28,20 @@ const TerminateContractScreen = ({ navigation, route }) => {
 
     const handleScoreChange = (criteriaId, score) =>
         setScores((prev) => ({ ...prev, [criteriaId]: score }));
+    const handleSkillScoreChange = (skillsId, score) =>
+        setSkillScores((prev) => ({ ...prev, [skillsId]: score }));
 
     const ratedCount = Object.values(scores).filter((v) => v > 0).length;
+    const ratedSkillCount = Object.values(skillScores).filter((v) => v > 0).length;
 
     useEffect(() => {
+        setScores({});
+        setSkillScores({});
+        setRequiredTotal(0);
+        setRequiredSkillTotal(0);
+        setIsConfirmed(false);
         fetchWorkerDetails();
-    }, []);
+    }, [workerId, interviewId]);
 
     const fetchWorkerDetails = async () => {
         try {
@@ -64,7 +74,11 @@ const TerminateContractScreen = ({ navigation, route }) => {
             return;
         }
         if (ratedCount < requiredTotal) {
-            NotificationHelper.showError(`Please rate every criterion (${ratedCount}/${requiredTotal} rated).`);
+            NotificationHelper.showError(`Please rate every common criterion (${ratedCount}/${requiredTotal} rated).`);
+            return;
+        }
+        if (ratedSkillCount < requiredSkillTotal) {
+            NotificationHelper.showError(`Please rate every selected skill (${ratedSkillCount}/${requiredSkillTotal} rated).`);
             return;
         }
         if (!isConfirmed) {
@@ -81,6 +95,10 @@ const TerminateContractScreen = ({ navigation, route }) => {
                 Remarks: remarks,
                 CriteriaScores: Object.entries(scores).map(([criteriaId, score]) => ({
                     CriteriaId: Number(criteriaId),
+                    Score: score
+                })),
+                SkillScores: Object.entries(skillScores).map(([skillsId, score]) => ({
+                    SkillsId: Number(skillsId),
                     Score: score
                 }))
             };
@@ -166,6 +184,9 @@ const TerminateContractScreen = ({ navigation, route }) => {
                         scores={scores}
                         onScoreChange={handleScoreChange}
                         onLoaded={setRequiredTotal}
+                        skillScores={skillScores}
+                        onSkillScoreChange={handleSkillScoreChange}
+                        onSkillsLoaded={setRequiredSkillTotal}
                     />
                     <TextInput
                         style={[styles.inputField, { height: 80, marginTop: 15 }]}

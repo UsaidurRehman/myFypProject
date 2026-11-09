@@ -190,6 +190,14 @@ const ActiveRequestsScreen = ({ navigation, route }) => {
                                     />
                                 </View>
 
+                                <View style={{ flexDirection: 'row', alignItems: 'flex-start', backgroundColor: '#F8FAFC', borderRadius: 10, padding: 10, marginTop: 10, marginBottom: 10 }}>
+                                    <Icon name="briefcase-check-outline" size={16} color="#1E64D3" style={{ marginRight: 7, marginTop: 1 }} />
+                                    <Text style={{ flex: 1, color: '#334155', fontSize: 12, lineHeight: 18 }}>
+                                        <Text style={{ fontWeight: '800', color: '#0E1B4D' }}>Requested skills: </Text>
+                                        {Array.isArray(item.selectedSkills) && item.selectedSkills.length > 0 ? item.selectedSkills.join(', ') : 'Not specified'}
+                                    </Text>
+                                </View>
+
                                 {item.isExclusive && String(item.jobType || '').toLowerCase() === 'full-time' && (
                                     <View style={{ backgroundColor: '#FFF7ED', borderColor: '#FDBA74', borderWidth: 1, borderRadius: 10, padding: 11, marginBottom: 12 }}>
                                         <Text style={{ color: '#9A3412', fontWeight: '800', fontSize: 13 }}>Exclusive full-time request</Text>
