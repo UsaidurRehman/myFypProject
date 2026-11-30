@@ -457,6 +457,114 @@ const formatPhotonPlace = (feature, index) => {
     };
 };
 
+// ─── Place search: Photon primary + Nominatim fallback ──────────────────────
+// The Photon demo endpoint is frequently unreachable or rate-limited from some
+// networks (the map tiles keep loading while search always fails), so every
+// Photon failure — or an empty result list — is retried against Nominatim,
+// the same free OSM service the app already uses for reverse geocoding.
+const PHOTON_SEARCH_URL = 'https://photon.komoot.io/api';
+const NOMINATIM_SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
+const PLACE_SEARCH_TIMEOUT_MS = 8000;
+
+// fetch with its own timeout, chained to the caller's abort signal so a query
+// change or unmount still cancels in-flight requests. An internal timeout is
+// rethrown as a normal Error (provider failure -> try the fallback) instead of
+// an AbortError, which callers treat as a user cancellation and swallow.
+const fetchJsonWithTimeout = async (url, options = {}, timeoutMs = PLACE_SEARCH_TIMEOUT_MS) => {
+    const controller = new AbortController();
+    const externalSignal = options.signal;
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener('abort', onExternalAbort);
+    }
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        if (!response.ok) throw new Error(`Place search returned ${response.status}`);
+        return await response.json();
+    } catch (error) {
+        if (error?.name === 'AbortError' && !(externalSignal && externalSignal.aborted)) {
+            throw new Error('The place search request timed out.');
+        }
+        throw error;
+    } finally {
+        clearTimeout(timer);
+        if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+};
+
+// A ~55 km box around the current map position. Nominatim uses it only to rank
+// nearby results higher (no `bounded` flag), never to restrict the search.
+const buildNominatimViewbox = (bias) => {
+    const lat = Number(bias?.latitude);
+    const lon = Number(bias?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const delta = 0.5;
+    return `${(lon - delta).toFixed(4)},${(lat + delta).toFixed(4)},${(lon + delta).toFixed(4)},${(lat - delta).toFixed(4)}`;
+};
+
+const searchPhotonPlaces = async (query, bias, signal) => {
+    const parameters = [`q=${encodeURIComponent(query)}`, 'limit=5', 'lang=en'];
+    const biasLatitude = Number(bias?.latitude);
+    const biasLongitude = Number(bias?.longitude);
+    if (Number.isFinite(biasLatitude) && Number.isFinite(biasLongitude)) {
+        parameters.push(`lat=${biasLatitude}`, `lon=${biasLongitude}`, 'zoom=12');
+    }
+    const payload = await fetchJsonWithTimeout(`${PHOTON_SEARCH_URL}/?${parameters.join('&')}`, {
+        signal,
+        headers: { Accept: 'application/json' },
+    });
+    return (Array.isArray(payload.features) ? payload.features : [])
+        .map(formatPhotonPlace)
+        .filter(Boolean)
+        .slice(0, 5);
+};
+
+// Nominatim jsonv2 items: { place_id, lat, lon, display_name, name, ... }
+const formatNominatimPlace = (item, index) => {
+    const latitude = Number(item?.lat);
+    const longitude = Number(item?.lon);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+    const displayName = typeof item?.display_name === 'string' ? item.display_name.trim() : '';
+    if (!displayName) return null;
+    const parts = displayName.split(',').map(part => part.trim()).filter(Boolean);
+    const named = typeof item?.name === 'string' && item.name.trim();
+    const title = named || parts[0] || 'Place';
+    const subtitle = parts.filter(part => part && part !== title).join(', ');
+    return {
+        id: String(item?.place_id ?? `${latitude.toFixed(6)}-${longitude.toFixed(6)}-${index}`),
+        title,
+        subtitle,
+        label: displayName,
+        latitude,
+        longitude,
+    };
+};
+
+const searchNominatimPlaces = async (query, bias, signal) => {
+    const parameters = [
+        `q=${encodeURIComponent(query)}`,
+        'format=jsonv2',
+        'limit=5',
+        'accept-language=en',
+    ];
+    const viewbox = buildNominatimViewbox(bias);
+    if (viewbox) parameters.push(`viewbox=${viewbox}`);
+    const payload = await fetchJsonWithTimeout(`${NOMINATIM_SEARCH_URL}?${parameters.join('&')}`, {
+        signal,
+        headers: {
+            Accept: 'application/json',
+            // Nominatim usage policy requires an identifying User-Agent.
+            'User-Agent': 'MaidAndServantOnline/1.0',
+        },
+    });
+    return (Array.isArray(payload) ? payload : [])
+        .map(formatNominatimPlace)
+        .filter(Boolean)
+        .slice(0, 5);
+};
+
 // Build the full-page Leaflet HTML with OSM tiles
 const getLeafletHTML = (lat, lng, workers, role) => {
     const workersJson = JSON.stringify(workers || []);
@@ -577,6 +685,7 @@ const MapScreen = ({ navigation, route }) => {
     const [placeResults, setPlaceResults] = useState([]);
     const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
     const [placeSearchError, setPlaceSearchError] = useState('');
+    const [placeProvider, setPlaceProvider] = useState('');
 
     const placeSearchRequestRef = useRef(0);
     const suppressNextSearchRef = useRef(false);
@@ -622,8 +731,8 @@ const MapScreen = ({ navigation, route }) => {
         initializeMap();
     }, []);
 
-    // Photon provides OSM-based worldwide place search. Debounce and keep the
-    // result count low for fair use of its public demo endpoint.
+    // Worldwide place search with a fallback chain: Photon → Nominatim (both
+    // free OSM services). Debounced, result count kept low for fair use.
     useEffect(() => {
         const query = placeQuery.trim();
         const requestId = ++placeSearchRequestRef.current;
@@ -649,39 +758,50 @@ const MapScreen = ({ navigation, route }) => {
         const controller = new AbortController();
         const timer = setTimeout(async () => {
             setIsSearchingPlaces(true);
+            const bias = searchPositionRef.current;
+            let places = [];
+            let providerReached = false;
+            let provider = '';
             try {
-                const parameters = [
-                    `q=${encodeURIComponent(query)}`,
-                    'limit=5',
-                    'lang=en',
-                ];
-                const bias = searchPositionRef.current;
-                const biasLatitude = Number(bias?.latitude);
-                const biasLongitude = Number(bias?.longitude);
-                if (Number.isFinite(biasLatitude) && Number.isFinite(biasLongitude)) {
-                    parameters.push(`lat=${biasLatitude}`, `lon=${biasLongitude}`, 'zoom=12');
+                // 1. Photon first (primary geocoder).
+                try {
+                    const photonPlaces = await searchPhotonPlaces(query, bias, controller.signal);
+                    providerReached = true;
+                    if (photonPlaces.length > 0) {
+                        places = photonPlaces;
+                        provider = 'Photon';
+                    }
+                } catch (error) {
+                    // A genuine cancellation (query changed / unmounted) stops
+                    // everything; any other failure falls through to Nominatim.
+                    if (error?.name === 'AbortError') throw error;
                 }
 
-                const response = await fetch(`https://photon.komoot.io/api/?${parameters.join('&')}`, {
-                    signal: controller.signal,
-                    headers: { Accept: 'application/json' },
-                });
-                if (!response.ok) throw new Error(`Place search returned ${response.status}`);
-
-                const payload = await response.json();
-                const places = (Array.isArray(payload.features) ? payload.features : [])
-                    .map(formatPhotonPlace)
-                    .filter(Boolean)
-                    .slice(0, 5);
+                // 2. Nominatim fallback — used when Photon failed AND when it
+                //    answered but found nothing for this query.
+                if (!controller.signal.aborted && places.length === 0) {
+                    const nominatimPlaces = await searchNominatimPlaces(query, bias, controller.signal);
+                    providerReached = true;
+                    if (nominatimPlaces.length > 0) {
+                        places = nominatimPlaces;
+                        provider = 'OpenStreetMap';
+                    }
+                }
 
                 if (requestId === placeSearchRequestRef.current) {
                     setPlaceResults(places);
-                    setPlaceSearchError(places.length ? '' : 'No matching places found.');
+                    setPlaceProvider(provider);
+                    setPlaceSearchError(places.length > 0
+                        ? ''
+                        : providerReached
+                            ? 'No matching places found.'
+                            : 'Place search is unavailable right now. Check your internet connection and try again.');
                 }
             } catch (error) {
                 if (error?.name !== 'AbortError' && requestId === placeSearchRequestRef.current) {
                     setPlaceResults([]);
-                    setPlaceSearchError('Place search is unavailable right now. Please try again.');
+                    setPlaceProvider('');
+                    setPlaceSearchError('Place search is unavailable right now. Check your internet connection and try again.');
                 }
             } finally {
                 if (requestId === placeSearchRequestRef.current) {
@@ -1000,7 +1120,7 @@ const MapScreen = ({ navigation, route }) => {
                                     </View>
                                 </TouchableOpacity>
                             ))}
-                            <Text style={styles.placeAttribution}>Search: Photon · Map data: OpenStreetMap contributors</Text>
+                            <Text style={styles.placeAttribution}>Search: {placeProvider || 'Photon'} · Map data: OpenStreetMap contributors</Text>
                         </View>
                     )}
                 </View>

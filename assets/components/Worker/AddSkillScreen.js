@@ -109,37 +109,71 @@ const AddSkillsScreen = ({ navigation, route }) => {
         SkillsId: Number(s.SkillsId ?? s.skillsId)
       })).filter(s => s.CategoryId > 0 && s.SkillsId > 0);
 
-      setSelectedSkills(skills);
-
+      // The screen enforces Primary + at most ONE secondary, so a legacy profile
+      // saved with several categories is normalized here: the first category
+      // stays primary, the second becomes the single secondary, and skills
+      // beyond those two categories are dropped — what the screen shows is what
+      // gets saved (no invisible selections).
       const catIds = [...new Set(skills.map(s => s.CategoryId))];
+      const allowedCatIds = catIds.slice(0, 2);
+      setSelectedSkills(skills.filter(s => allowedCatIds.includes(s.CategoryId)));
+
       if (catIds.length > 0) {
         const primCat = dbCategories.find(c => c.id === catIds[0]);
-        const secCats = dbCategories.filter(c => catIds.slice(1).includes(c.id));
+        const secCat = catIds.length > 1
+          ? dbCategories.find(c => c.id === catIds[1])
+          : null;
         if (primCat) setPrimary(primCat);
-        setSecondaryCategories(secCats);
+        setSecondaryCategories(secCat ? [secCat] : []);
 
-        catIds.forEach(id => fetchSubSkillsForCategory(id));
+        allowedCatIds.forEach(id => fetchSubSkillsForCategory(id));
       }
     }
   }, [dbCategories, route.params?.existingExperiences, route.params?.existingSkills]);
 
   // Handle Primary Selection
   const selectPrimary = (cat) => {
+    // Re-tapping the active primary changes nothing — its chips must survive.
+    if (primary?.id === cat.id) return;
+
+    const oldPrimary = primary;
     setPrimary(cat);
+
+    // If the new primary used to be the secondary, its slot is vacated but its
+    // ticked chips stay (same CategoryId — they are now shown under Primary).
     setSecondaryCategories(current => current.filter(item => item.id !== cat.id));
+
+    // Skills ticked under the OLD primary become unreachable once it is no
+    // longer an active category, so they are cleared from the payload.
+    if (oldPrimary) {
+      setSelectedSkills(prev => prev.filter(s => s.CategoryId !== oldPrimary.id));
+    }
+
     fetchSubSkillsForCategory(cat.id);
   };
 
-  // Handle Secondary Selection
+  // Handle Secondary Selection — radio-style: at most ONE secondary at a time.
   const toggleSecondary = (cat) => {
+    // The primary row already disables this box, but guard anyway: a category
+    // cannot be its own secondary.
+    if (primary?.id === cat.id) return;
+
     if (secondaryCategories.some(item => item.id === cat.id)) {
+      // Tapping the active secondary deselects it and clears its ticked chips,
+      // because the category becomes inactive and its chips disappear.
       setSecondaryCategories(current => current.filter(item => item.id !== cat.id));
-      // Optionally remove selected skills under this category
       setSelectedSkills(prev => prev.filter(s => s.CategoryId !== cat.id));
-    } else {
-      setSecondaryCategories(current => [...current, cat]);
-      fetchSubSkillsForCategory(cat.id);
+      return;
     }
+
+    // Replacing the previous secondary: that category becomes inactive, so its
+    // already-ticked chips are cleared too. Only the new secondary stays active.
+    const previous = secondaryCategories.find(item => item.id !== cat.id);
+    if (previous) {
+      setSelectedSkills(prev => prev.filter(s => s.CategoryId !== previous.id));
+    }
+    setSecondaryCategories([cat]);
+    fetchSubSkillsForCategory(cat.id);
   };
 
   // Handle Skill Chip Toggle
