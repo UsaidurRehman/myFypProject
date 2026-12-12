@@ -53,6 +53,8 @@ const FilterationScreen = ({ navigation, route }) => {
 
     // States for various filters
     const [selectedGender, setSelectedGender] = useState('');
+    // '' = Any (no filtering); 'Part-Time'/'Full-Time' sent to GetWorkersForClient.
+    const [selectedJobType, setSelectedJobType] = useState('');
     const [selectedSkills, setSelectedSkills] = useState([]); // Array of Category IDs or names
     const [selectedCity, setSelectedCity] = useState('');
     const [cityModalVisible, setCityModalVisible] = useState(false);
@@ -109,8 +111,9 @@ const FilterationScreen = ({ navigation, route }) => {
     // Sync initial filters when categories are loaded or when params change
     useEffect(() => {
         if (!isLoading && route.params?.initialFilters) {
-            const { gender, city, categories, subSkills, habits } = route.params.initialFilters;
+            const { gender, city, categories, subSkills, habits, jobType } = route.params.initialFilters;
             setSelectedGender(gender || '');
+            setSelectedJobType(jobType || '');
             setSelectedCity(city || defaultCity || 'All');
             setSelectedHabitIds(Array.isArray(habits) ? habits : []);
             setSelectedSkills((categories || []).map(item => item?.toString ? item.toString() : item));
@@ -220,6 +223,7 @@ const FilterationScreen = ({ navigation, route }) => {
         navigation.navigate('FindServiceScreen', {
             appliedFilters: {
                 gender: selectedGender,
+                jobType: selectedJobType,
                 city: selectedCity || defaultCity || 'All',
                 categories: selectedSkills,
                 subSkills: subFilters,
@@ -230,6 +234,7 @@ const FilterationScreen = ({ navigation, route }) => {
 
     const handleReset = () => {
         setSelectedGender('');
+        setSelectedJobType('');
         setSelectedSkills([]);
         setSelectedCity(defaultCity || 'All');
         setSelectedHabitIds([]);
@@ -243,6 +248,7 @@ const FilterationScreen = ({ navigation, route }) => {
         navigation.navigate('FindServiceScreen', {
             appliedFilters: {
                 gender: '',
+                jobType: '',
                 city: defaultCity || 'All',
                 categories: [],
                 subSkills: resetSubFilters,
@@ -311,6 +317,7 @@ const FilterationScreen = ({ navigation, route }) => {
                 {/* Active Filter Tags at Top */}
                 <View style={styles.activeTagsRow}>
                     {selectedGender ? <FilterTag label={selectedGender} onRemove={() => setSelectedGender('')} /> : null}
+                    {selectedJobType ? <FilterTag label={selectedJobType} onRemove={() => setSelectedJobType('')} /> : null}
                     {selectedCity ? <FilterTag label={selectedCity} onRemove={() => setSelectedCity('')} /> : null}
                     {selectedSkills.map(s => (
                         <FilterTag key={`tag-${s}`} label={getCategoryLabel(s)} onRemove={() => toggleSkillSelection(s)} />
@@ -337,6 +344,26 @@ const FilterationScreen = ({ navigation, route }) => {
                                 style={[styles.choiceBtn, selectedGender === g && styles.activeBtn]}
                             >
                                 <Text style={[styles.choiceText, selectedGender === g && styles.activeText]}>{g}</Text>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+                </View>
+
+                {/* Job Type Selection — Part-Time uses booking-truth rules on the
+                    backend (worker has active slots + client inside worker radius) */}
+                <View style={styles.sectionCard}>
+                    <View style={styles.sectionHeader}>
+                        <Icon name="clock-time-four-outline" size={22} color="#000" />
+                        <Text style={styles.sectionTitle}>JOB TYPE</Text>
+                    </View>
+                    <View style={styles.buttonGroup}>
+                        {['Any', 'Part-Time', 'Full-Time'].map(jt => (
+                            <TouchableOpacity
+                                key={jt}
+                                onPress={() => setSelectedJobType(jt === 'Any' ? '' : jt)}
+                                style={[styles.choiceBtn, (jt === 'Any' ? selectedJobType === '' : selectedJobType === jt) && styles.activeBtn]}
+                            >
+                                <Text style={[styles.choiceText, (jt === 'Any' ? selectedJobType === '' : selectedJobType === jt) && styles.activeText]}>{jt}</Text>
                             </TouchableOpacity>
                         ))}
                     </View>

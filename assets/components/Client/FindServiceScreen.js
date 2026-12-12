@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import NotificationHelper from '../Notification/NotificationHelper';
 import { API_DASHBOARD, SERVER_BASE } from '../../config';
+import { reverseGeocodeCity } from '../helpers/reverseGeocodeCity';
 
 const API_BASE = API_DASHBOARD;
 
@@ -24,17 +25,60 @@ const FindServiceScreen = ({ navigation, route }) => {
     // Unified Advanced Filters
     const [allFilters, setAllFilters] = useState({
         gender: '',
+        jobType: '',
         city: '',
         categories: [],
         subSkills: {},
         habits: []
     });
 
+    // City resolved from the client's saved pin. Login stores
+    // clientLatitude/clientLongitude (server pin or the map flow); the point is
+    // reverse-geocoded once per session and cached in AsyncStorage under
+    // clientCity — login and map-save clear that cache when the pin moves.
+    const [detectedCity, setDetectedCity] = useState('');
+
     useEffect(() => {
         AsyncStorage.getItem('userName').then(n => { if (n) setClientName(n); });
         AsyncStorage.getItem('userPicture').then(p => { if (p) setClientPicture(p); });
         fetchCategories();
+        detectClientCity();
     }, []);
+
+    // ─── DEFAULT CITY FROM THE CLIENT'S PIN ──────────────────────────────────
+    // The detected city becomes the default city filter so the home list starts
+    // with same-city workers. It only fills an EMPTY city: a city the user
+    // explicitly picked in the filter screen (including 'All') always wins.
+    const applyDetectedCity = (city) => {
+        setDetectedCity(city);
+        setAllFilters(prev => (prev.city ? prev : { ...prev, city }));
+    };
+
+    const detectClientCity = async () => {
+        try {
+            const cached = await AsyncStorage.getItem('clientCity');
+            if (cached) {
+                applyDetectedCity(cached);
+                return;
+            }
+
+            const lat = parseFloat(await AsyncStorage.getItem('clientLatitude'));
+            const lng = parseFloat(await AsyncStorage.getItem('clientLongitude'));
+            // Never pinned (old account, no coordinates): leave city empty —
+            // the list simply starts unfiltered, exactly as before.
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+            const city = await reverseGeocodeCity(lat, lng);
+            if (city) {
+                await AsyncStorage.setItem('clientCity', city);
+                applyDetectedCity(city);
+            }
+        } catch (error) {
+            // Silent fallback: geocoder down/offline just means the unfiltered
+            // list, never an error toast blocking the home screen.
+            console.log('City detection failed:', error?.message);
+        }
+    };
 
     const fetchCategories = async () => {
         try {
@@ -129,7 +173,14 @@ const FindServiceScreen = ({ navigation, route }) => {
                 });
             }
 
-            console.log('🔗 Worker API URL:', url.substring(0, 80) + '...');
+            // '' = Any. Backend applies booking-truth rules: "Part-Time" = active
+            // slots + client inside worker radius; "Full-Time" = client outside
+            // the worker's radius (the pairs BookInterview classifies Full-Time).
+            if (currentFilters.jobType) {
+                url += `jobType=${encodeURIComponent(currentFilters.jobType)}&`;
+            }
+
+            console.log('🔗 Worker API URL:', url, '| jobType filter:', currentFilters.jobType || '(none)');
             const response = await fetch(url, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
@@ -270,6 +321,14 @@ const FindServiceScreen = ({ navigation, route }) => {
         );
     };
 
+    // Pill under the search bar: the city the list is currently filtered by.
+    // '' = not chosen yet -> show the detected default; 'All' = the user
+    // explicitly removed the city restriction -> hide the pill; otherwise the
+    // user's chosen city wins.
+    const activeCityLabel = allFilters.city === 'All'
+        ? ''
+        : (allFilters.city || detectedCity);
+
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
@@ -316,6 +375,24 @@ const FindServiceScreen = ({ navigation, route }) => {
                 <Icon name="magnify" size={24} color="#333" style={styles.searchIcon} />
             </View>
 
+            {/* Detected-city pill — the default city filter comes from the
+                client's saved pin; tap to change it in the filter screen */}
+            {activeCityLabel ? (
+                <TouchableOpacity
+                    style={styles.cityPill}
+                    onPress={() => navigation.navigate('FilterationScreen', {
+                        initialFilters: allFilters,
+                        defaultCity: detectedCity
+                    })}
+                >
+                    <Icon name="map-marker-radius" size={16} color="#1E64D3" />
+                    <Text style={styles.cityPillText} numberOfLines={1}>
+                        Showing workers near {activeCityLabel}
+                    </Text>
+                    <Icon name="tune" size={15} color="#64748B" />
+                </TouchableOpacity>
+            ) : null}
+
             {/* Single-line Fitted Category Bar */}
             <View style={styles.tabRow}>
                 {categoriesList.map((cat) => (
@@ -333,7 +410,7 @@ const FindServiceScreen = ({ navigation, route }) => {
             <View style={styles.filterRow}>
                 <TouchableOpacity
                     style={styles.filterBtn}
-                    onPress={() => navigation.navigate('FilterationScreen', { initialFilters: allFilters })}
+                    onPress={() => navigation.navigate('FilterationScreen', { initialFilters: allFilters, defaultCity: detectedCity })}
                 >
                     <Text style={styles.filterBtnText}>Filter</Text>
                     <Icon name="format-list-bulleted" size={18} color="#666" />
@@ -383,6 +460,20 @@ const styles = StyleSheet.create({
 
     searchContainer: { flexDirection: 'row', backgroundColor: '#FFF', marginHorizontal: 20, marginBottom: 12, borderRadius: 15, paddingHorizontal: 15, alignItems: 'center', borderWidth: 1, borderColor: '#DDD', elevation: 2 },
     searchInput: { flex: 1, height: 45, color: '#333' },
+    cityPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        backgroundColor: '#EAF2FF',
+        borderWidth: 1,
+        borderColor: '#D8E6FF',
+        borderRadius: 14,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        marginHorizontal: 20,
+        marginBottom: 10,
+    },
+    cityPillText: { fontSize: 12, fontWeight: '600', color: '#1E64D3', marginHorizontal: 5, maxWidth: 260 },
     searchIcon: { marginLeft: 10 },
 
     tabRow: {

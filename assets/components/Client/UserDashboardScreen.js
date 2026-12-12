@@ -140,6 +140,20 @@ const UserDashboard = ({ navigation }) => {
     }
   };
 
+  const handleViewProfile = async () => {
+    // The client's own ID (loaded from AsyncStorage at focus). Falls back to a
+    // direct read in case the header renders before the focus load completes.
+    // AsyncStorage values are strings, so convert FIRST and then validate —
+    // Number.isInteger('5') is false, which wrongly blocked the navigation.
+    const storedId = userId || (await AsyncStorage.getItem('clientId'));
+    const id = Number(storedId);
+    if (!Number.isInteger(id) || id <= 0) {
+      NotificationHelper.showError("Profile ID is missing. Please log in again.");
+      return;
+    }
+    navigation.navigate('ClientProfileScreen', { clientId: id });
+  };
+
   const handleLogout = async () => {
     await AsyncStorage.clear();
     navigation.replace('Login');
@@ -270,6 +284,11 @@ const UserDashboard = ({ navigation }) => {
         </TouchableOpacity>
 
         <View style={styles.headerRightActions}>
+          <TouchableOpacity style={styles.profilePillBtn} onPress={handleViewProfile}
+            accessibilityRole="button" accessibilityLabel="View my profile">
+            <Icon name="account-details-outline" size={14} color="#2F855A" />
+            <Text style={styles.profilePillText}>My Profile</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={styles.editPillBtn} onPress={handleEditProfile}>
             <Icon name="pencil-outline" size={14} color="#3182CE" />
             <Text style={styles.editPillText}>Edit</Text>
@@ -288,15 +307,18 @@ const UserDashboard = ({ navigation }) => {
           <Text style={styles.userName}>{userName}</Text>
         </View>
 
-        <Image
-          source={{
-            uri: userPicture && userPicture.startsWith('/')
-              ? `${SERVER_BASE}${userPicture}`
-              : 'https://cdn-icons-png.flaticon.com/512/3135/3135768.png'
-          }}
-          style={styles.profilePic}
-          onError={() => console.log('Dashboard profile image failed:', `${SERVER_BASE}${userPicture}`)}
-        />
+        <TouchableOpacity onPress={handleViewProfile} activeOpacity={0.8}
+          accessibilityRole="button" accessibilityLabel="View my profile">
+          <Image
+            source={{
+              uri: userPicture && userPicture.startsWith('/')
+                ? `${SERVER_BASE}${userPicture}`
+                : 'https://cdn-icons-png.flaticon.com/512/3135/3135768.png'
+            }}
+            style={styles.profilePic}
+            onError={() => console.log('Dashboard profile image failed:', `${SERVER_BASE}${userPicture}`)}
+          />
+        </TouchableOpacity>
       </View>
 
       {/* Contact Card */}
@@ -549,6 +571,17 @@ const styles = StyleSheet.create({
     gap: 4
   },
   editPillText: { color: '#3182CE', fontSize: 13, fontWeight: '600' },
+  profilePillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F0FFF4',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 18,
+    gap: 4
+  },
+  profilePillText: { color: '#2F855A', fontSize: 13, fontWeight: '600' },
   logoutPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -19,8 +19,8 @@ import NotificationHelper from '../Notification/NotificationHelper';
 // The verdict the officer records on the certificate.
 const CHARACTER_STATUSES = [
   'Clear - No Record',
-  'Good Character',
-  'Verified - Satisfactory',
+  // 'Good Character',
+  // 'Verified - Satisfactory',
 ];
 
 const IssueCharacterCertificateScreen = ({ route, navigation }) => {
