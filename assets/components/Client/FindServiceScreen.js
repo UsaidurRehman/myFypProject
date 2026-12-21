@@ -26,6 +26,7 @@ const FindServiceScreen = ({ navigation, route }) => {
     const [allFilters, setAllFilters] = useState({
         gender: '',
         jobType: '',
+        certificationType: '',
         city: '',
         categories: [],
         subSkills: {},
@@ -180,7 +181,14 @@ const FindServiceScreen = ({ navigation, route }) => {
                 url += `jobType=${encodeURIComponent(currentFilters.jobType)}&`;
             }
 
-            console.log('🔗 Worker API URL:', url, '| jobType filter:', currentFilters.jobType || '(none)');
+            // Empty = All (no certificate restriction). Certified is the union
+            // of direct company-issued worker certificates and police records.
+            // Company excludes course certificates; Police includes historical records.
+            if (currentFilters.certificationType) {
+                url += `certificationType=${encodeURIComponent(currentFilters.certificationType)}&`;
+            }
+
+            console.log('🔗 Worker API URL:', url, '| jobType filter:', currentFilters.jobType || '(none)', '| certification:', currentFilters.certificationType || 'All');
             const response = await fetch(url, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
@@ -287,17 +295,33 @@ const FindServiceScreen = ({ navigation, route }) => {
                                 </Text>
                             </View>
 
-                            {item.isPoliceVerified ? (
-                                <View style={[styles.policeChip, { backgroundColor: '#DCFCE7', borderColor: '#86EFAC' }]}>
-                                    <Icon name="shield-check" size={12} color="#166534" />
-                                    <Text style={[styles.policeChipText, { color: '#166534' }]}>Police Verified</Text>
+                            {item.hasPoliceCertificate ? (
+                                <View style={[styles.policeChip, item.isPoliceVerified
+                                    ? { backgroundColor: '#DCFCE7', borderColor: '#86EFAC' }
+                                    : { backgroundColor: '#FEF3C7', borderColor: '#FCD34D' }]}
+                                >
+                                    <Icon
+                                        name={item.isPoliceVerified ? 'shield-check' : 'certificate-outline'}
+                                        size={12}
+                                        color={item.isPoliceVerified ? '#166534' : '#92400E'}
+                                    />
+                                    <Text style={[styles.policeChipText, { color: item.isPoliceVerified ? '#166534' : '#92400E' }]}>
+                                        {item.isPoliceVerified ? 'Police Verified' : 'Police Certificate (not current)'}
+                                    </Text>
                                 </View>
                             ) : null}
 
-                            {item.isCompanyCertified ? (
+                            {item.hasCompanyCertificate ? (
                                 <View style={[styles.policeChip, { backgroundColor: '#EAF3FF', borderColor: '#93C5FD' }]}>
                                     <Icon name="certificate" size={12} color="#1565C0" />
-                                    <Text style={[styles.policeChipText, { color: '#0D47A1' }]}>Certified</Text>
+                                    <Text style={[styles.policeChipText, { color: '#0D47A1' }]}>Company Certificate</Text>
+                                </View>
+                            ) : null}
+
+                            {item.hasCourseCertificate ? (
+                                <View style={[styles.policeChip, { backgroundColor: '#F3E8FF', borderColor: '#D8B4FE' }]}>
+                                    <Icon name="school-outline" size={12} color="#7E22CE" />
+                                    <Text style={[styles.policeChipText, { color: '#6B21A8' }]}>Course Certificate</Text>
                                 </View>
                             ) : null}
 

@@ -55,6 +55,8 @@ const FilterationScreen = ({ navigation, route }) => {
     const [selectedGender, setSelectedGender] = useState('');
     // '' = Any (no filtering); 'Part-Time'/'Full-Time' sent to GetWorkersForClient.
     const [selectedJobType, setSelectedJobType] = useState('');
+    // '' = All workers; Company/Police require the corresponding certificate record.
+    const [selectedCertificationType, setSelectedCertificationType] = useState('');
     const [selectedSkills, setSelectedSkills] = useState([]); // Array of Category IDs or names
     const [selectedCity, setSelectedCity] = useState('');
     const [cityModalVisible, setCityModalVisible] = useState(false);
@@ -111,9 +113,10 @@ const FilterationScreen = ({ navigation, route }) => {
     // Sync initial filters when categories are loaded or when params change
     useEffect(() => {
         if (!isLoading && route.params?.initialFilters) {
-            const { gender, city, categories, subSkills, habits, jobType } = route.params.initialFilters;
+            const { gender, city, categories, subSkills, habits, jobType, certificationType } = route.params.initialFilters;
             setSelectedGender(gender || '');
             setSelectedJobType(jobType || '');
+            setSelectedCertificationType(certificationType || '');
             setSelectedCity(city || defaultCity || 'All');
             setSelectedHabitIds(Array.isArray(habits) ? habits : []);
             setSelectedSkills((categories || []).map(item => item?.toString ? item.toString() : item));
@@ -224,6 +227,7 @@ const FilterationScreen = ({ navigation, route }) => {
             appliedFilters: {
                 gender: selectedGender,
                 jobType: selectedJobType,
+                certificationType: selectedCertificationType,
                 city: selectedCity || defaultCity || 'All',
                 categories: selectedSkills,
                 subSkills: subFilters,
@@ -235,6 +239,7 @@ const FilterationScreen = ({ navigation, route }) => {
     const handleReset = () => {
         setSelectedGender('');
         setSelectedJobType('');
+        setSelectedCertificationType('');
         setSelectedSkills([]);
         setSelectedCity(defaultCity || 'All');
         setSelectedHabitIds([]);
@@ -249,6 +254,7 @@ const FilterationScreen = ({ navigation, route }) => {
             appliedFilters: {
                 gender: '',
                 jobType: '',
+                certificationType: '',
                 city: defaultCity || 'All',
                 categories: [],
                 subSkills: resetSubFilters,
@@ -318,6 +324,13 @@ const FilterationScreen = ({ navigation, route }) => {
                 <View style={styles.activeTagsRow}>
                     {selectedGender ? <FilterTag label={selectedGender} onRemove={() => setSelectedGender('')} /> : null}
                     {selectedJobType ? <FilterTag label={selectedJobType} onRemove={() => setSelectedJobType('')} /> : null}
+                    {selectedCertificationType ? (
+                        <FilterTag
+                            label={selectedCertificationType === 'Company' ? 'Company Certificate'
+                                : selectedCertificationType === 'Police' ? 'Police Certificate' : 'Certified'}
+                            onRemove={() => setSelectedCertificationType('')}
+                        />
+                    ) : null}
                     {selectedCity ? <FilterTag label={selectedCity} onRemove={() => setSelectedCity('')} /> : null}
                     {selectedSkills.map(s => (
                         <FilterTag key={`tag-${s}`} label={getCategoryLabel(s)} onRemove={() => toggleSkillSelection(s)} />
@@ -367,6 +380,40 @@ const FilterationScreen = ({ navigation, route }) => {
                             </TouchableOpacity>
                         ))}
                     </View>
+                </View>
+
+                {/* Certificate type — combines with the other active filters */}
+                <View style={styles.sectionCard}>
+                    <View style={styles.sectionHeader}>
+                        <Icon name="certificate-outline" size={22} color="#000" />
+                        <Text style={styles.sectionTitle}>CERTIFICATION</Text>
+                    </View>
+                    <View style={styles.certificationOptions}>
+                        {[
+                            { label: 'All', value: '' },
+                            { label: 'Certified', value: 'Certified' },
+                            { label: 'Company Certificate', value: 'Company' },
+                            { label: 'Police Certificate', value: 'Police' },
+                        ].map(option => {
+                            const isSelected = selectedCertificationType === option.value;
+                            return (
+                                <TouchableOpacity
+                                    key={option.label}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: isSelected }}
+                                    onPress={() => setSelectedCertificationType(option.value)}
+                                    style={[styles.certificationChoice, isSelected && styles.activeBtn]}
+                                >
+                                    <Text style={[styles.choiceText, isSelected && styles.activeText]}>
+                                        {option.label}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+                    <Text style={styles.certificationNote}>
+                        All includes every worker. Certified includes workers with a company or police certificate; the specific options narrow to one type. Police records count even if expired or revoked.
+                    </Text>
                 </View>
 
                 {/* Dynamic Skills Selection (Categories) */}
@@ -563,6 +610,9 @@ const styles = StyleSheet.create({
     habitsNote: { fontSize: 12, color: '#64748B', marginTop: 10 },
 
     buttonGroup: { flexDirection: 'row', justifyContent: 'space-between' },
+    certificationOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    certificationChoice: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#DDD', alignItems: 'center', justifyContent: 'center' },
+    certificationNote: { color: '#64748B', fontSize: 12, lineHeight: 17, marginTop: 10 },
     choiceBtn: { flex: 1, height: 40, borderRadius: 10, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#DDD', alignItems: 'center', justifyContent: 'center', marginHorizontal: 4 },
     activeBtn: { backgroundColor: '#1E64D3', borderColor: '#1E64D3' },
     choiceText: { fontWeight: 'bold', color: '#333' },
