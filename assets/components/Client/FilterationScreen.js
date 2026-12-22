@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
     StyleSheet, View, Text, TouchableOpacity, ScrollView,
     SafeAreaView, StatusBar, TextInput, ActivityIndicator,
-    Modal, FlatList
+    Modal, FlatList, Switch
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -57,6 +57,8 @@ const FilterationScreen = ({ navigation, route }) => {
     const [selectedJobType, setSelectedJobType] = useState('');
     // '' = All workers; Company/Police require the corresponding certificate record.
     const [selectedCertificationType, setSelectedCertificationType] = useState('');
+    // '' = normal order; 'rating' = highest rated workers first (nobody is hidden).
+    const [selectedSortBy, setSelectedSortBy] = useState('');
     const [selectedSkills, setSelectedSkills] = useState([]); // Array of Category IDs or names
     const [selectedCity, setSelectedCity] = useState('');
     const [cityModalVisible, setCityModalVisible] = useState(false);
@@ -113,10 +115,11 @@ const FilterationScreen = ({ navigation, route }) => {
     // Sync initial filters when categories are loaded or when params change
     useEffect(() => {
         if (!isLoading && route.params?.initialFilters) {
-            const { gender, city, categories, subSkills, habits, jobType, certificationType } = route.params.initialFilters;
+            const { gender, city, categories, subSkills, habits, jobType, certificationType, sortBy } = route.params.initialFilters;
             setSelectedGender(gender || '');
             setSelectedJobType(jobType || '');
             setSelectedCertificationType(certificationType || '');
+            setSelectedSortBy(sortBy || '');
             setSelectedCity(city || defaultCity || 'All');
             setSelectedHabitIds(Array.isArray(habits) ? habits : []);
             setSelectedSkills((categories || []).map(item => item?.toString ? item.toString() : item));
@@ -228,6 +231,7 @@ const FilterationScreen = ({ navigation, route }) => {
                 gender: selectedGender,
                 jobType: selectedJobType,
                 certificationType: selectedCertificationType,
+                sortBy: selectedSortBy,
                 city: selectedCity || defaultCity || 'All',
                 categories: selectedSkills,
                 subSkills: subFilters,
@@ -240,6 +244,7 @@ const FilterationScreen = ({ navigation, route }) => {
         setSelectedGender('');
         setSelectedJobType('');
         setSelectedCertificationType('');
+        setSelectedSortBy('');
         setSelectedSkills([]);
         setSelectedCity(defaultCity || 'All');
         setSelectedHabitIds([]);
@@ -255,6 +260,7 @@ const FilterationScreen = ({ navigation, route }) => {
                 gender: '',
                 jobType: '',
                 certificationType: '',
+                sortBy: '',
                 city: defaultCity || 'All',
                 categories: [],
                 subSkills: resetSubFilters,
@@ -322,6 +328,7 @@ const FilterationScreen = ({ navigation, route }) => {
 
                 {/* Active Filter Tags at Top */}
                 <View style={styles.activeTagsRow}>
+                    {selectedSortBy ? <FilterTag label="Highest rating first" onRemove={() => setSelectedSortBy('')} /> : null}
                     {selectedGender ? <FilterTag label={selectedGender} onRemove={() => setSelectedGender('')} /> : null}
                     {selectedJobType ? <FilterTag label={selectedJobType} onRemove={() => setSelectedJobType('')} /> : null}
                     {selectedCertificationType ? (
@@ -341,6 +348,24 @@ const FilterationScreen = ({ navigation, route }) => {
                             <FilterTag key={`habit-${hId}`} label={habitObj.name} onRemove={() => toggleHabitFilter(hId)} />
                         ) : null;
                     })}
+                </View>
+
+                {/* Rating — only changes the order of the list, never hides a worker */}
+                <View style={styles.sectionCard}>
+                    <View style={styles.sectionHeader}>
+                        <Icon name="star-outline" size={22} color="#000" />
+                        <Text style={styles.sectionTitle}>RATING</Text>
+                    </View>
+                    <View style={styles.switchRow}>
+                        <Text style={styles.switchLabel}>Highest rating first</Text>
+                        <Switch
+                            accessibilityLabel="Highest rating first"
+                            value={selectedSortBy === 'rating'}
+                            onValueChange={(isOn) => setSelectedSortBy(isOn ? 'rating' : '')}
+                            trackColor={{ false: '#CBD5E1', true: '#93B8F0' }}
+                            thumbColor={selectedSortBy === 'rating' ? '#1E64D3' : '#FFF'}
+                        />
+                    </View>
                 </View>
 
                 {/* Gender Selection */}
@@ -610,6 +635,8 @@ const styles = StyleSheet.create({
     habitsNote: { fontSize: 12, color: '#64748B', marginTop: 10 },
 
     buttonGroup: { flexDirection: 'row', justifyContent: 'space-between' },
+    switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    switchLabel: { flex: 1, fontSize: 15, fontWeight: '500', color: '#333' },
     certificationOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     certificationChoice: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#DDD', alignItems: 'center', justifyContent: 'center' },
     certificationNote: { color: '#64748B', fontSize: 12, lineHeight: 17, marginTop: 10 },

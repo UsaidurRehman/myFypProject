@@ -27,6 +27,7 @@ const FindServiceScreen = ({ navigation, route }) => {
         gender: '',
         jobType: '',
         certificationType: '',
+        sortBy: '',
         city: '',
         categories: [],
         subSkills: {},
@@ -188,6 +189,11 @@ const FindServiceScreen = ({ navigation, route }) => {
                 url += `certificationType=${encodeURIComponent(currentFilters.certificationType)}&`;
             }
 
+            // 'rating' = highest rated first; the server does the ordering.
+            if (currentFilters.sortBy) {
+                url += `sortBy=${encodeURIComponent(currentFilters.sortBy)}&`;
+            }
+
             console.log('🔗 Worker API URL:', url, '| jobType filter:', currentFilters.jobType || '(none)', '| certification:', currentFilters.certificationType || 'All');
             const response = await fetch(url, {
                 headers: { 'Authorization': `Bearer ${token}` }
@@ -268,7 +274,10 @@ const FindServiceScreen = ({ navigation, route }) => {
                         />
                         <View style={styles.ratingBadge}>
                             <Icon name="star" size={12} color="#FFD700" />
-                            <Text style={styles.ratingText}>{item.rating || "0.0"}</Text>
+                            <Text style={styles.ratingText}>
+                                {item.rating || "0.0"}
+                                {typeof item.reviewCount === 'number' ? ` (${item.reviewCount})` : ''}
+                            </Text>
                         </View>
                     </View>
 
